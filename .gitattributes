@@ -1,0 +1,2 @@
+# Bash runners are used directly from Windows checkouts in WSL.
+*.sh text eol=lf

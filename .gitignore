@@ -1,0 +1,32 @@
+# Build outputs, playthrough recordings, and disposable simulator cards.
+/.build/
+/dist/
+
+# Generated runtime data and bytecode.
+*.luac
+UltraDot-best-*.dat
+UltraDot-best-*.dat.rejected-*
+UltraDot-best.key
+UltraDot-best.key.rejected-*
+__pycache__/
+*.pyc
+
+# Workstation overrides and private assistant state.
+/.local/
+/docs/edgetx-game-kickoff.txt
+/.env
+/.env.local
+/.env.*.local
+/AGENTS.override.md
+/CLAUDE.local.md
+/.claude/settings.local.json
+/.codex/auth.json
+/.codex/history.jsonl
+/.codex/session_index.jsonl
+/.codex/sessions/
+/.codex/log/
+
+# Operating system metadata.
+.DS_Store
+Thumbs.db
+Desktop.ini

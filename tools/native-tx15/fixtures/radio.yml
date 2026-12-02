@@ -1,0 +1,30 @@
+manuallyEdited: 1
+semver: 3.0.0
+board: tx15
+currModelFilename: "model1.yml"
+stickMode: 1
+splashMode: 0
+disableAlarmWarning: 1
+disableMemoryWarning: 1
+backlightMode: backlight_mode_all
+internalModule: TYPE_CROSSFIRE
+calib:
+   LH:
+      mid: 1023
+      spanNeg: 1008
+      spanPos: 1008
+   LV:
+      mid: 1023
+      spanNeg: 1008
+      spanPos: 1008
+   RV:
+      mid: 1023
+      spanNeg: 1008
+      spanPos: 1008
+   RH:
+      mid: 1023
+      spanNeg: 1008
+      spanPos: 1008
+switchConfig:
+   SF:
+      type: TOGGLE

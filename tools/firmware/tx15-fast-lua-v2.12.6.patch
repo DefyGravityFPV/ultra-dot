@@ -1,0 +1,165 @@
+diff --git a/radio/src/gui/colorlcd/standalone_lua.cpp b/radio/src/gui/colorlcd/standalone_lua.cpp
+index 4de9778..539061c 100644
+--- a/radio/src/gui/colorlcd/standalone_lua.cpp
++++ b/radio/src/gui/colorlcd/standalone_lua.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "standalone_lua.h"
+ 
++#include "libui/layer.h"
+ #include "view_main.h"
+ #include "dma2d.h"
+ #include "lua/lua_event.h"
+@@ -91,6 +92,7 @@ void luaExecStandalone(const char * filename)
+       if (lua_pcall(lsStandalone, 0, 1, 0) == LUA_OK && lua_istable(lsStandalone, -1)) {
+         int initFunction = LUA_REFNIL, runFunction = LUA_REFNIL;
+         bool lvglLayout = false;
++        bool fastRefresh = false;
+ 
+         for (lua_pushnil(lsStandalone); lua_next(lsStandalone, -2); lua_pop(lsStandalone, 1)) {
+           const char * key = lua_tostring(lsStandalone, -2);
+@@ -102,10 +104,12 @@ void luaExecStandalone(const char * filename)
+             lua_pushnil(lsStandalone);
+           } else if (!strcasecmp(key, "useLvgl")) {
+             lvglLayout = lua_toboolean(lsStandalone, -1);
++          } else if (!strcmp(key, "fastRefresh")) {
++            fastRefresh = lua_isboolean(lsStandalone, -1) && lua_toboolean(lsStandalone, -1);
+           }
+         }
+ 
+-        StandaloneLuaWindow::setup(lvglLayout, initFunction, runFunction);
++        StandaloneLuaWindow::setup(lvglLayout, initFunction, runFunction, fastRefresh);
+       }
+       else {
+         TRACE("luaLoadFile(%s): Error parsing script: %s", filename, lua_tostring(lsStandalone, -1));
+@@ -123,9 +127,10 @@ void luaExecStandalone(const char * filename)
+ // singleton instance
+ StandaloneLuaWindow* StandaloneLuaWindow::_instance;
+ 
+-StandaloneLuaWindow::StandaloneLuaWindow(bool useLvgl, int initFn, int runFn) :
++StandaloneLuaWindow::StandaloneLuaWindow(bool useLvgl, int initFn, int runFn,
++                                         bool fastRefresh) :
+     Window(MainWindow::instance(), {0, 0, LCD_W, LCD_H}),
+-    useLvgl(useLvgl), initFunction(initFn), runFunction(runFn)
++    useLvgl(useLvgl), fastRefresh(fastRefresh), initFunction(initFn), runFunction(runFn)
+ {
+   setWindowFlag(OPAQUE);
+ 
+@@ -174,10 +179,10 @@ StandaloneLuaWindow::StandaloneLuaWindow(bool useLvgl, int initFn, int runFn) :
+ #endif
+ }
+ 
+-void StandaloneLuaWindow::setup(bool useLvgl, int initFn, int runFn)
++void StandaloneLuaWindow::setup(bool useLvgl, int initFn, int runFn, bool fastRefresh)
+ {
+   if (_instance == nullptr)
+-    _instance = new StandaloneLuaWindow(useLvgl, initFn, runFn);
++    _instance = new StandaloneLuaWindow(useLvgl, initFn, runFn, fastRefresh);
+ }
+ 
+ StandaloneLuaWindow* StandaloneLuaWindow::instance()
+@@ -185,6 +190,12 @@ StandaloneLuaWindow* StandaloneLuaWindow::instance()
+   return _instance;
+ }
+ 
++bool StandaloneLuaWindow::requestsFastRefresh() const
++{
++  return fastRefresh && !useLvgl && prevScreen && !_deleted && !scriptDisabled &&
++         initFunction == LUA_REFNIL && runFunction != LUA_REFNIL && Layer::back() == this;
++}
++
+ void StandaloneLuaWindow::attach()
+ {
+   if (!prevScreen) {
+diff --git a/radio/src/gui/colorlcd/standalone_lua.h b/radio/src/gui/colorlcd/standalone_lua.h
+index b3312b5..ed4ba6f 100644
+--- a/radio/src/gui/colorlcd/standalone_lua.h
++++ b/radio/src/gui/colorlcd/standalone_lua.h
+@@ -33,11 +33,12 @@ class StandaloneLuaWindow : public Window, public LuaScriptManager
+ {
+   static StandaloneLuaWindow* _instance;
+ 
+-  explicit StandaloneLuaWindow(bool useLvgl, int initFn, int runFn);
++  explicit StandaloneLuaWindow(bool useLvgl, int initFn, int runFn, bool fastRefresh);
+ 
+ public:
+   static StandaloneLuaWindow* instance();
+-  static void setup(bool useLvgl, int initFn, int runFn);
++  static void setup(bool useLvgl, int initFn, int runFn, bool fastRefresh = false);
++  bool requestsFastRefresh() const;
+ 
+   void attach();
+   void deleteLater(bool detach = true, bool trash = true) override;
+@@ -75,6 +76,7 @@ protected:
+   lv_obj_t* errorTitle = nullptr;
+   lv_obj_t* errorMsg = nullptr;
+   bool useLvgl = false;
++  const bool fastRefresh;
+   int initFunction = LUA_REFNIL;
+   int runFunction = LUA_REFNIL;
+   uint8_t prevLuaState;
+diff --git a/radio/src/tasks.cpp b/radio/src/tasks.cpp
+index 2807042..84a3b58 100644
+--- a/radio/src/tasks.cpp
++++ b/radio/src/tasks.cpp
+@@ -38,6 +38,10 @@
+ #include "startup_shutdown.h"
+ #endif
+ 
++#if defined(RADIO_TX15) && defined(COLORLCD) && defined(LUA)
++#include "gui/colorlcd/standalone_lua.h"
++#endif
++
+ task_handle_t menusTaskId;
+ TASK_DEFINE_STACK(menusStack, MENUS_STACK_SIZE);
+ 
+@@ -54,6 +58,40 @@ mutex_handle_t audioMutex;
+ bool perMainEnabled = true;
+ #endif
+ 
++static uint32_t guiTaskPeriod()
++{
++#if defined(RADIO_TX15) && defined(COLORLCD) && defined(LUA)
++  static lv_timer_t *fastTimer = nullptr;
++  static uint32_t savedDisplayPeriod = 0;
++
++  const auto *tool = StandaloneLuaWindow::instance();
++  auto *display = lv_disp_get_default();
++  auto *timer = display ? display->refr_timer : nullptr;
++  bool fast = timer && tool && tool->requestsFastRefresh() &&
++              g_model.moduleData[INTERNAL_MODULE].type == MODULE_TYPE_NONE &&
++              g_model.moduleData[EXTERNAL_MODULE].type == MODULE_TYPE_NONE;
++#if defined(CLI)
++  fast = fast && perMainEnabled;
++#endif
++
++  if (fastTimer && (!fast || fastTimer != timer)) {
++    if (fastTimer == timer) lv_timer_set_period(timer, savedDisplayPeriod);
++    fastTimer = nullptr;
++  }
++
++  if (fast) {
++    if (!fastTimer) {
++      // LVGL's stock 30 ms timer would skip alternate 25 ms GUI passes.
++      savedDisplayPeriod = timer->period;
++      lv_timer_set_period(timer, 20);
++      fastTimer = timer;
++    }
++    return 25;
++  }
++#endif
++  return MENU_TASK_PERIOD;
++}
++
+ __attribute__((weak)) void customShutdownActions() {}
+ 
+ static void menusTask()
+@@ -89,7 +127,7 @@ static void menusTask()
+ #endif
+     DEBUG_TIMER_STOP(debugTimerPerMain);
+ 
+-    sleep_until(&next_tick, MENU_TASK_PERIOD);
++    sleep_until(&next_tick, guiTaskPeriod());
+     resetForcePowerOffRequest();
+   }
+ 

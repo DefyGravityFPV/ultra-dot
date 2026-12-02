@@ -1,0 +1,8 @@
+semver: 3.0.0
+header:
+   name: "Ultra Dot Test"
+disableThrottleWarning: 1
+disableTelemetryWarning: 1
+screenData:
+   0:
+      LayoutId: "Layout2P1"
