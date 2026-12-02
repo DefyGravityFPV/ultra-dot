@@ -1,6 +1,6 @@
 # Build, remix, and contribute
 
-[Ultra Dot](README.md) is a Lua game for color-screen STM32H7 EdgeTX radios. It shares one gameplay source between the standalone radio tool and the Arcade Cabinet Integration. The current game and assets ship under the [Ultra Dot Free Distribution License 1.0](LICENSE). The [earlier MIT notice](LICENSE-MIT) remains with the project. The separate TX-15 firmware patch uses the [upstream GNU GPL](tools/firmware/COPYING).
+[Ultra Dot](README.md) is a Lua game for color-screen EdgeTX radios with STM32H7 processors. It shares one gameplay source between the standalone radio tool and the Arcade Cabinet Integration. The current game and assets ship under the [Ultra Dot Free Distribution License 1.0](LICENSE). The [earlier MIT notice](LICENSE-MIT) remains with the project. The separate TX-15 firmware patch uses the [upstream GNU GPL](tools/firmware/COPYING).
 
 Ultra Dot was created by DefyGravityFPV / Variable Gravity.
 

@@ -22,7 +22,7 @@ $translations = @(
 )
 $english = [IO.File]::ReadAllText((Join-Path $root 'README.md')).Replace("`r`n", "`n")
 # Navigation changes alone do not require a new translation.
-$english = [regex]::Replace($english, '\A<p align="center"><strong>English</strong>[^\n]*\n\n', '')
+$english = [regex]::Replace($english, '\A(?:<details>\n<summary>[^\n]*</summary>\n[\s\S]*?\n</details>|<p align="center"><strong>English</strong>[^\n]*)\n\n', '')
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
     $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($english))
