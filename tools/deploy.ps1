@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)]
     [string]$SdRoot,
-    [switch]$Eject
+    [switch]$Eject,
+    [switch]$NoEject
 )
 
 $ErrorActionPreference = 'Stop'
@@ -256,6 +257,9 @@ $drive = [IO.Path]::GetPathRoot($root).TrimEnd('\')
 $driveRoot = $runningOnWindows -and $drive -match '^[A-Za-z]:$' -and $root.TrimEnd('\') -ieq $drive
 if ($driveRoot -and $drive -ieq $env:SystemDrive) { throw 'Select the EdgeTX storage drive.' }
 if ($Eject -and -not $driveRoot) { throw '-Eject requires the root of a Windows removable drive.' }
+# Honor the legacy explicit -Eject:$false as well as -NoEject.
+$ejectAfterInstall = $driveRoot -and -not $NoEject -and
+    ($Eject -or -not $PSBoundParameters.ContainsKey('Eject'))
 
 $marker = Join-Path $root 'edgetx.sdcard.version'
 $radioFiles = (Test-Path -LiteralPath (Join-Path $root 'RADIO') -PathType Container) -and
@@ -272,10 +276,10 @@ foreach ($relativePath in 'SCRIPTS', 'SCRIPTS/TOOLS', 'SCRIPTS/UltraDot', 'SCRIP
 foreach ($item in $payload) { Assert-NormalPath (Join-Path $root $item.RelativePath) }
 Assert-NormalPath $cache
 
-$action = if ($Eject) { 'Install Ultra Dot, verify SHA-256 and safely eject' } else { 'Install Ultra Dot and verify SHA-256' }
+$action = if ($ejectAfterInstall) { 'Install Ultra Dot, verify SHA-256 and safely eject' } else { 'Install Ultra Dot and verify SHA-256' }
 if (-not $PSCmdlet.ShouldProcess($root, $action)) { return }
-if ($Eject -or $PSVersionTable.PSEdition -eq 'Desktop') { Initialize-WindowsStorage }
-$device = if ($Eject) { Get-EjectDevice $drive }
+if ($ejectAfterInstall -or $PSVersionTable.PSEdition -eq 'Desktop') { Initialize-WindowsStorage }
+$device = if ($ejectAfterInstall) { Get-EjectDevice $drive }
 
 $cacheFile = Get-Item -LiteralPath $cache -Force -ErrorAction SilentlyContinue
 if ($cacheFile -and $cacheFile -isnot [IO.FileInfo]) { throw "Expected a file at $cache." }
@@ -286,7 +290,7 @@ foreach ($item in $payload) {
 }
 
 Write-Output "Installed and verified $($payload.Count) Ultra Dot files at $root"
-if ($Eject) {
+if ($ejectAfterInstall) {
     try {
         Invoke-SafeEject $drive $device
     } catch {

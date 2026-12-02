@@ -59,7 +59,7 @@ On Windows, to install and eject a connected radio from the checkout, substitute
 & '.\tools\install-edgetx.cmd' -SdRoot 'X:'
 ```
 
-The launcher uses built-in Windows PowerShell. Add `-WhatIf` to check the target before writing. If a safe-removal request is vetoed, close apps and terminals using the radio drive and repeat the installer. It verifies matching files before retrying eject.
+The launcher uses built-in Windows PowerShell. Both `tools/install-edgetx.cmd` and `tools/deploy.ps1` eject a Windows radio drive after verification. Pass `-NoEject` to keep it mounted while installing more games. Simulator folders stay available after installation. Add `-WhatIf` to check the target before writing. If a safe-removal request is vetoed, close apps and terminals using the radio drive and repeat the installer. It verifies matching files before retrying eject.
 
 ## Recover a saved best level
 
