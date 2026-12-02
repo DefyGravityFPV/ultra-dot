@@ -4,7 +4,7 @@ param([string]$LuaPath = 'lua5.3')
 
 $ErrorActionPreference = 'Stop'
 $checkout = Split-Path -Parent $PSScriptRoot
-$lua = (Get-Command -Name $LuaPath -CommandType Application).Source
+$lua = (Get-Command -Name $LuaPath -CommandType Application | Select-Object -First 1).Source
 . (Join-Path $PSScriptRoot 'payload.ps1')
 
 & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'check-readme-translations.ps1') -Strict
